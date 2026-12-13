@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LampungClima RB-6 — Dashboard K-Means Clustering Iklim & Cuaca Provinsi Lampung</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      crossorigin=""
+    />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-icon">LC</div>
+          <div>
+            <h1>LampungClima</h1>
+            <span>Kelompok RB-6 • K-Means Clustering Cuaca & Iklim Kab/Kota Lampung</span>
+          </div>
+        </div>
+
+        <nav class="nav-links">
+          <a href="#peta-dashboard" class="active">Dashboard & Peta</a>
+          <a href="#analisis-evaluasi">Analisis & Evaluasi</a>
+          <a href="#temporal-iklim">Musim & Perubahan Iklim</a>
+          <a href="#sumber-data">Sumber & Bentuk Data</a>
+          <a href="#manfaat-layanan">Manfaat & Penerima</a>
+        </nav>
+
+        <span id="engineBadge" class="engine-badge">Mendeteksi Engine...</span>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- HERO -->
+      <section class="hero">
+        <div>
+          <span class="hero-tag">Tugas Besar Pemrograman • Topik T03: Cuaca & Iklim Lokal (RB-6)</span>
+          <h2>Layanan Dashboard & Pemetaan Klaster Iklim 15 Kabupaten/Kota di Lampung</h2>
+          <p>
+            Produk analisis berbasis data satelit <b>NASA POWER</b> dan algoritma
+            <b>K-Means Clustering</b> (Python scikit-learn & Web Statis GitHub Pages) untuk memetakan
+            zona curah hujan, kelembapan, suhu, dinamika musim, serta indikasi perubahan iklim per kabupaten/kota.
+          </p>
+        </div>
+        <div class="hero-meta">
+          <div><b>Kelompok:</b> RB-6 (Kelas RB)</div>
+          <div><b>Anggota:</b> Aldi Eko Purnama, Nurul Fitriyani, Fazlur Yazid, Arindya Salsabila Ayu, Yodha Idmonia Razan</div>
+          <div><b>Arsitektur:</b> Python (Flask + scikit-learn) &amp; GitHub Pages / Vercel Ready</div>
+          <div><b>Cakupan:</b> 15 Kabupaten/Kota Provinsi Lampung</div>
+        </div>
+      </section>
+
+      <!-- PANEL KONTROL INTERAKTIF -->
+      <section class="control-panel">
+        <div class="control-grid">
+          <div class="field">
+            <label for="modeSelect">Mode Analisis</label>
+            <select id="modeSelect">
+              <option value="agregasi_wilayah">Agregasi Profil per Kab/Kota</option>
+              <option value="periode_spesifik">Snapshot Bulan Tertentu</option>
+            </select>
+          </div>
+
+          <div class="field" id="yearField">
+            <label for="yearSelect">Filter Tahun</label>
+            <select id="yearSelect">
+              <option value="all">Semua Tahun</option>
+            </select>
+          </div>
+
+          <div class="field" id="seasonField">
+            <label for="seasonSelect">Filter Musim</label>
+            <select id="seasonSelect">
+              <option value="semua">Semua Musim (Jan–Des)</option>
+              <option value="hujan">Musim Hujan (Nov–Mar)</option>
+              <option value="kemarau">Musim Kemarau (Jun–Sep)</option>
+              <option value="pancaroba">Pancaroba (Apr–Mei, Okt)</option>
+            </select>
+          </div>
+
+          <div class="field" id="periodField" style="display: none;">
+            <label for="periodSelect">Pilih Periode (Tahun-Bulan)</label>
+            <select id="periodSelect"></select>
+          </div>
+
+          <div class="field">
+            <label for="kRange">Jumlah Klaster (k): <span id="kValue">3</span></label>
+            <input type="range" id="kRange" min="2" max="6" step="1" value="3" />
+          </div>
+
+          <div class="field">
+            <label for="csvUploadInput">Upload CSV Baru (Opsional)</label>
+            <input type="file" id="csvUploadInput" accept=".csv" />
+          </div>
+        </div>
+
+        <div class="feature-checks">
+          <strong>Fitur K-Means:</strong>
+          <label class="check-pill">
+            <input type="checkbox" name="featureCheck" value="Total_Curah_Hujan_mm" checked />
+            Total Curah Hujan (mm/bln)
+          </label>
+          <label class="check-pill">
+            <input type="checkbox" name="featureCheck" value="Rata_Rata_Curah_Hujan_Harian_mm" checked />
+            Curah Hujan Harian (mm/hr)
+          </label>
+          <label class="check-pill">
+            <input type="checkbox" name="featureCheck" value="Rata_Rata_Kelembapan_Persen" checked />
+            Kelembapan (%)
+          </label>
+          <label class="check-pill">
+            <input type="checkbox" name="featureCheck" value="Rata_Rata_Suhu_Celcius" checked />
+            Suhu (°C)
+          </label>
+        </div>
+
+        <div class="action-bar">
+          <button type="button" id="btnFetchNasa" class="btn btn-accent">
+            Ambil Data NASA POWER 10 Tahun (2016–2025)
+          </button>
+          <button type="button" id="btnResetSample" class="btn">
+            Gunakan Dataset Bawaan (2024–2025)
+          </button>
+          <button type="button" id="btnDownloadResult" class="btn btn-primary">
+            Unduh Hasil Klaster (.CSV)
+          </button>
+          <button type="button" id="btnDownloadSource" class="btn">
+            Unduh Dataset Aktif (.CSV)
+          </button>
+          <span id="statusMsg" class="status-msg">Menyiapkan data...</span>
+        </div>
+      </section>
+
+      <!-- KPI -->
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Cakupan Geografis</div>
+          <div class="kpi-value" id="kpiRegions">-</div>
+          <div class="kpi-sub" id="kpiRegionsSub">-</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Jumlah Klaster Aktif</div>
+          <div class="kpi-value" id="kpiClusters">-</div>
+          <div class="kpi-sub" id="kpiClustersSub">-</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Silhouette Score</div>
+          <div class="kpi-value" id="kpiSilhouette">-</div>
+          <div class="kpi-sub" id="kpiSilhouetteSub">-</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Rentang Periode Data</div>
+          <div class="kpi-value" id="kpiPeriod">-</div>
+          <div class="kpi-sub" id="kpiPeriodSub">-</div>
+        </div>
+      </section>
+
+      <!-- BAGIAN 1: DASHBOARD & PETA GEOSPASIAL (M14 #2 & #4) -->
+      <section id="peta-dashboard" class="section-block">
+        <div class="section-header">
+          <h3>1. Layanan Dashboard & Peta Klaster Iklim per Kabupaten/Kota</h3>
+          <p>Klik marker di peta atau baris pada tabel untuk melihat tren iklim spesifik wilayah tersebut.</p>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4 style="margin-top:0;">Peta Persebaran Klaster Iklim Provinsi Lampung</h4>
+            <div id="lampungMap"></div>
+            <div id="mapLegend" class="map-legend"></div>
+          </div>
+
+          <div class="card">
+            <h4 style="margin-top:0;">Profil Kuantitatif & Karakteristik per Klaster</h4>
+            <div id="clusterCards" class="cluster-cards-stack"></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 16px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+            <h4 style="margin:0;">Tabel Ringkasan 15 Kabupaten/Kota</h4>
+            <input
+              type="text"
+              id="regionSearch"
+              placeholder="Cari Kabupaten/Kota..."
+              style="padding:7px 11px;border-radius:8px;border:1px solid var(--border);min-width:220px;"
+            />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kabupaten / Kota</th>
+                  <th>Klaster</th>
+                  <th>Kategori Iklim</th>
+                  <th>Total Hujan (mm/bln)</th>
+                  <th>Hujan Harian (mm/hr)</th>
+                  <th>Kelembapan</th>
+                  <th>Suhu</th>
+                  <th>Jml Obs</th>
+                </tr>
+              </thead>
+              <tbody id="regionTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- BAGIAN 2: ANALISIS & EVALUASI K-MEANS -->
+      <section id="analisis-evaluasi" class="section-block">
+        <div class="section-header">
+          <h3>2. Analisis Kuantitatif & Evaluasi Algoritma K-Means</h3>
+          <p>Validasi jumlah klaster optimal (Elbow & Silhouette), perbandingan fitur, PCA 2D, dan profil per wilayah.</p>
+        </div>
+
+        <div class="grid-even">
+          <div class="card">
+            <h4 style="margin-top:0;">Evaluasi Jumlah Klaster (Elbow Inertia &amp; Silhouette Score)</h4>
+            <div class="chart-box">
+              <canvas id="chartEval"></canvas>
+            </div>
+          </div>
+
+          <div class="card">
+            <h4 style="margin-top:0;">Perbandingan Rata-Rata Parameter Iklim Tiap Klaster</h4>
+            <div class="chart-box">
+              <canvas id="chartProfile"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-even" style="margin-top: 16px;">
+          <div class="card">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+              <h4 style="margin:0;">Scatter Plot 2D Antar Fitur</h4>
+              <div style="display:flex;gap:6px;">
+                <select id="scatterX" style="padding:5px 8px;border-radius:7px;border:1px solid var(--border);font-size:12px;">
+                  <option value="Rata_Rata_Suhu_Celcius" selected>X: Suhu (°C)</option>
+                  <option value="Total_Curah_Hujan_mm">X: Total Hujan</option>
+                  <option value="Rata_Rata_Kelembapan_Persen">X: Kelembapan (%)</option>
+                  <option value="Rata_Rata_Curah_Hujan_Harian_mm">X: Hujan Harian</option>
+                </select>
+                <select id="scatterY" style="padding:5px 8px;border-radius:7px;border:1px solid var(--border);font-size:12px;">
+                  <option value="Total_Curah_Hujan_mm" selected>Y: Total Hujan</option>
+                  <option value="Rata_Rata_Kelembapan_Persen">Y: Kelembapan (%)</option>
+                  <option value="Rata_Rata_Suhu_Celcius">Y: Suhu (°C)</option>
+                  <option value="Rata_Rata_Curah_Hujan_Harian_mm">Y: Hujan Harian</option>
+                </select>
+              </div>
+            </div>
+            <div class="chart-box">
+              <canvas id="chartScatter"></canvas>
+            </div>
+          </div>
+
+          <div class="card">
+            <h4 id="pcaTitle" style="margin-top:0;">Proyeksi PCA 2D</h4>
+            <div class="chart-box">
+              <canvas id="chartPCA"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 16px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+            <h4 style="margin:0;">Deret Waktu Bulanan per Kabupaten/Kota</h4>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <label for="regionDetailSelect" style="font-size:13px;font-weight:700;">Pilih Wilayah:</label>
+              <select id="regionDetailSelect" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);"></select>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="chartRegionTrend"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- BAGIAN 3: POLA MUSIM, TRANSISI KLASTER & PERUBAHAN IKLIM (M14 #6) -->
+      <section id="temporal-iklim" class="section-block">
+        <div class="section-header">
+          <h3>3. Analisis Temporal, Pola Musim &amp; Isu Perubahan Iklim (Climate Change)</h3>
+          <p>Mengamati siklus musim hujan–kemarau, pergeseran tren suhu/hujan tahunan, dan perpindahan klaster antar-tahun.</p>
+        </div>
+
+        <div id="climateTrendBox" class="info-banner">Memuat analisis tren perubahan iklim...</div>
+
+        <div class="grid-even">
+          <div class="card">
+            <h4 style="margin-top:0;">Pola Musiman Bulanan (Hujan vs Kemarau vs Pancaroba)</h4>
+            <div class="chart-box">
+              <canvas id="chartSeasonal"></canvas>
+            </div>
+          </div>
+
+          <div class="card">
+            <h4 style="margin-top:0;">Tren Tahunan Suhu &amp; Curah Hujan (Indikator Climate Change)</h4>
+            <div class="chart-box">
+              <canvas id="chartClimateTrend"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 16px;">
+          <h4 style="margin-top:0;">Perbandingan &amp; Perpindahan Klaster Wilayah Antar-Tahun</h4>
+          <p style="font-size:13px;color:var(--text-muted);margin-top:0;">
+            Membandingkan posisi klaster masing-masing Kabupaten/Kota antara tahun awal dan tahun akhir dataset untuk mendeteksi wilayah yang stabil atau bergeser profil cuacanya.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kabupaten / Kota</th>
+                  <th>Klaster Tahun Awal</th>
+                  <th>Klaster Tahun Akhir</th>
+                  <th>Status Perubahan</th>
+                </tr>
+              </thead>
+              <tbody id="transitionTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- BAGIAN 4: SUMBER DATA, BENTUK DATA & METODOLOGI (M14 #1 & #3) -->
+      <section id="sumber-data" class="section-block">
+        <div class="section-header">
+          <h3>4. Sumber Data, Bentuk Data &amp; Alur Metodologi</h3>
+          <p>Transparansi sumber satelit NASA POWER, skema data tabular bulanan, dan tahapan K-Means.</p>
+        </div>
+
+        <div class="card">
+          <p id="dataSummaryText" style="margin-top:0;font-size:13.5px;"></p>
+
+          <div class="grid-3" style="margin-bottom:16px;">
+            <div class="benefit-card">
+              <h4>Sumber Data</h4>
+              <p>
+                <b>NASA POWER</b> (<i>Prediction Of Worldwide Energy Resources</i>) API
+                <code>temporal/monthly/point</code> untuk 15 titik koordinat Kabupaten/Kota di Lampung.
+                Parameter: <code>PRECTOTCORR</code> (presipitasi), <code>RH2M</code> (kelembapan 2m), <code>T2M</code> (suhu 2m).
+              </p>
+            </div>
+            <div class="benefit-card">
+              <h4>Bentuk &amp; Format Data</h4>
+              <p>
+                Data panel <b>time-series bulanan berformat CSV</b> dengan 10 kolom: identitas wilayah,
+                koordinat geografis (<code>Latitude</code>, <code>Longitude</code>), periode (<code>Tahun</code>,
+                <code>Bulan</code>, <code>Periode_Bulan</code>), dan 4 indikator iklim numerik.
+              </p>
+            </div>
+            <div class="benefit-card">
+              <h4>Tahapan K-Means</h4>
+              <p>
+                (1) Agregasi/Snapshot per Kab/Kota → (2) Standardisasi Z-Score (<code>StandardScaler</code>)
+                → (3) K-Means++ (<code>n_init=10</code>) → (4) Evaluasi Elbow &amp; Silhouette → (5) Proyeksi PCA &amp; Peta.
+              </p>
+            </div>
+          </div>
+
+          <h4>Statistik Deskriptif Fitur Dataset Aktif</h4>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nama Kolom</th>
+                  <th>Keterangan &amp; Satuan</th>
+                  <th>Minimum</th>
+                  <th>Maksimum</th>
+                  <th>Rata-rata</th>
+                  <th>Std. Deviasi</th>
+                </tr>
+              </thead>
+              <tbody id="dataStatsBody"></tbody>
+            </table>
+          </div>
+
+          <h4 style="margin-top:18px;">Pratinjau Data Mentah (Sesuai Wilayah Terpilih)</h4>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kabupaten / Kota</th>
+                  <th>Periode</th>
+                  <th>Total Hujan (mm)</th>
+                  <th>Hujan Harian (mm/hr)</th>
+                  <th>Kelembapan</th>
+                  <th>Suhu</th>
+                </tr>
+              </thead>
+              <tbody id="rawPreviewBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- BAGIAN 5: MANFAAT & PENERIMA MANFAAT (M14 #5 & #7) -->
+      <section id="manfaat-layanan" class="section-block">
+        <div class="section-header">
+          <h3>5. Manfaat Klastering, Layanan Dashboard &amp; Penerima Manfaat</h3>
+          <p>Nilai guna produk analisis serta arsitektur publikasi web permanen (GitHub Pages &amp; Vercel).</p>
+        </div>
+
+        <div class="grid-even" style="margin-bottom: 14px;">
+          <div class="benefit-card">
+            <h4>Mengapa Menggunakan K-Means Clustering?</h4>
+            <p>
+              Data cuaca memiliki banyak dimensi (curah hujan, suhu, kelembapan) yang berubah setiap bulan.
+              K-Means mengelompokkan 15 Kabupaten/Kota di Lampung secara objektif berdasarkan kemiripan profil iklim,
+              sehingga zona basah ekstrem, moderat, dan lebih kering dapat diidentifikasi cepat tanpa penilaian subjektif.
+            </p>
+          </div>
+          <div class="benefit-card">
+            <h4>Mengapa Layanan Dashboard Web &amp; GitHub Pages / Vercel?</h4>
+            <p>
+              Produk tidak berhenti pada skrip notebook statis, melainkan hadir sebagai <b>layanan dashboard peta interaktif</b>.
+              Pemrosesan Python (<code>clustering.py</code>, <code>fetch_nasa_power.py</code>) dipadukan dengan frontend
+              yang dapat di-hosting di <b>GitHub Pages</b> (selalu aktif 24/7 tanpa mati/sleep seperti Streamlit) maupun
+              <b>Vercel</b> untuk eksekusi backend Python secara langsung.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="benefit-card">
+            <h4>1. Dinas Pertanian &amp; Petani</h4>
+            <p>
+              Menentukan jadwal tanam yang presisi, pemilihan varietas komoditas (padi, jagung, kopi, kakao),
+              serta kebutuhan irigasi tambahan pada klaster dengan curah hujan lebih rendah dan suhu hangat.
+            </p>
+          </div>
+          <div class="benefit-card">
+            <h4>2. BPBD &amp; Pemerintah Daerah</h4>
+            <p>
+              Memetakan kabupaten/kota prioritas mitigasi bencana hidrometeorologi (banjir, genangan, longsor)
+              pada klaster curah hujan tinggi serta kesiapsiagaan kekeringan saat musim kemarau.
+            </p>
+          </div>
+          <div class="benefit-card">
+            <h4>3. Perencana Infrastruktur &amp; Peneliti</h4>
+            <p>
+              Mendukung perencanaan kapasitas drainase, embung, tata ruang wilayah, serta kajian akademik
+              terkait variabilitas musim dan dampak perubahan iklim di Provinsi Lampung.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div>
+        <b>LampungClima — Tugas Besar Pemrograman Kelas RB (Kelompok RB-6)</b>
+      </div>
+      <div style="margin-top:4px;">
+        Aldi Eko Purnama • Nurul Fitriyani • Fazlur Yazid • Arindya Salsabila Ayu • Yodha Idmonia Razan
+      </div>
+    </footer>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      crossorigin=""
+    ></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="js/kmeans.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
